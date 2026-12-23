@@ -51,11 +51,13 @@ function drawn(card, width) {
   return `<g fill="none" stroke="${colour}" stroke-width="${thick}">${eye(-1)}${eye(1)}<path d="M${-gap / 2} -4q${gap / 2} -7 ${gap} 0M${-gap / 2 - lens} -8L${-w / 2} -10M${gap / 2 + lens} -8L${w / 2} -10"/></g>`;
 }
 
+const straight = url => url.startsWith("https://") && /(^|[-_])g_\d|img[-_]?\d|dsc_?\d/i.test(url.split("/").pop());
+
 function fitView(card, slip) {
   const example = {small: 130, medium: 138, large: 146}[slip.size] || 140;
   const face = faceTry || slip.face_width || example, known = Boolean(faceTry || slip.face_width);
   const pd = slip.pd || 63, half = face / 2, w = card.width || 140, W = w / .925, H = W * 636 / 1325;
-  const photo = card.image.startsWith("https://");
+  const photo = straight(card.image);
   const eye = x => `<g transform="translate(${x} 0)"><path d="M-14 1C-8 -8.5 8 -8.5 14 1C8 7.5 -8 7.5 -14 1Z" fill="#fff" stroke="#000" stroke-width=".7"/><g class="iris"><circle r="5.6" fill="#6b4a2f"/><circle r="2.3"/></g><path d="M-15 -21Q0 -29 15 -21" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"/></g>`;
   let ticks = "";
   for (let mm = -80; mm <= 80; mm++) ticks += `<path d="M${mm} 34v${mm % 10 ? mm % 5 ? 1.6 : 2.7 : 4}"/>`;
@@ -70,7 +72,7 @@ function fitView(card, slip) {
     ${zone}<g stroke="#000" stroke-width=".28">${ticks}</g><g stroke="#000" stroke-width=".7"><path d="M-84 34H84M${-w / 2} -6V37M${w / 2} -6V37"/></g>${labels}
     <g data-frame>${photo ? `<image class="photo" href="${esc(card.image)}" x="${-W * .499}" y="${-H * .62}" width="${W}" height="${H}" data-w="${w}"/>` : drawn(card, w)}</g>
     <text x="0" y="41.6" text-anchor="middle" style="font-size:3px">0</text></svg>
-    <div class="face"><label for="faceWidth">${slip.face_width ? "Your face width" : "Example face width"}</label><input type="range" id="faceWidth" min="120" max="160" value="${Math.round(face)}"><output>${Math.round(face)} mm</output><span>${known && zone ? "The frame's edge should land in the white zones." : "Drag to match your own face."}</span><button class="plain" id="faceUse" ${faceTry ? "" : "hidden"}>Find frames for ${Math.round(face)} mm</button></div>`;
+    <div class="face"><label for="faceWidth">${slip.face_width ? "Your face width" : "Example face width"}</label><input type="range" id="faceWidth" min="120" max="160" value="${Math.round(face)}"><output>${Math.round(face)} mm</output><span>${!photo ? "Drawn from the frame's measurements." : known && zone ? "The frame's edge should land in the white zones." : "Drag to match your own face."}</span><button class="plain" id="faceUse" ${faceTry ? "" : "hidden"}>Find frames for ${Math.round(face)} mm</button></div>`;
 }
 
 const thumb = card => card.image.startsWith("https://") ? `<img src="${esc(card.image)}" alt="" data-sku="${esc(card.sku)}">` : `<svg viewBox="-75 -28 150 60" aria-hidden="true">${drawn(card, card.width)}</svg>`;
@@ -151,7 +153,7 @@ function renderQueue(orders) {
 }
 
 function renderQuick(data) {
-  const list = data.pending ? [["Yes, place it", "yes"], ["Not yet", "cancel"]] : notice ? [] : data.bundle && data.cards.length ? [["order it", "order it"], ["make both black", "make both black"], ["just one", "just one"]] : data.cards.length ? [["show more", "show more"], ["in blue instead", "blue instead"], ["add blue-cut lenses", "blue-cut lenses"]].filter(([, say]) => !(say === "blue instead" && data.slip.want.colour.includes("blue")) && !(say === "blue-cut lenses" && data.slip.lens === "blue_cut")) : [];
+  const list = data.pending ? [["Yes, place it", "yes"], ["Not yet", "cancel"]] : notice ? [] : data.bundle && data.cards.length ? [["order it", "order it"], ["make both black", "make both black"], ["only the first pair", "just one"]] : data.cards.length ? [["show more", "show more"], ["in blue instead", "blue instead"], ["add blue-cut lenses", "blue-cut lenses"]].filter(([, say]) => !(say === "blue instead" && data.slip.want.colour.includes("blue")) && !(say === "blue-cut lenses" && data.slip.lens === "blue_cut")) : [];
   $("#quick").innerHTML = list.map(([label, say]) => `<button data-say="${esc(say)}">${esc(label)}</button>`).join("");
 }
 

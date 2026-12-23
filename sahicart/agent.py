@@ -511,13 +511,20 @@ class Agent:
             for spec in priced:
                 spec["price_max"] = None
         session.bundle = {"specs": specs, "each": each}
-        for number, spec in enumerate(specs, 1):
+        self._note_items(session)
+        return shared
+
+    def _note_items(self, session):
+        for number, spec in enumerate(session.bundle["specs"], 1):
             words = [value for values in spec["want"].values() for value in values]
             words += [f"not {value}" for values in spec["avoid"].values() for value in values]
             if spec["lens"]:
                 words.append(config.LENSES[spec["lens"]]["label"])
-            session.graph.set("cart", f"item {number}", " ".join(words + [spec["kind"] or "frame"]), "you said", session.turn)
-        return shared
+            text = " ".join(words + [spec["kind"] or "frame"])
+            known = session.graph.edges.get(("cart", f"item {number}"))
+            if known and known["value"] == text:
+                continue
+            session.graph.set("cart", f"item {number}", text, "you said", session.turn)
 
     def _follow_bundle(self, session, parsed, message):
         text = normalise(message)
@@ -528,6 +535,14 @@ class Agent:
             not bundle.kind_of(text) or parsed.values.get("price_max") or parsed.rx)
         if bundle.SINGLE.search(text) or fresh:
             kind = bundle.kind_of(text)
+            if not fresh:
+                kept = next((spec for spec in state["specs"] if kind and spec["kind"] == kind), state["specs"][0])
+                kind = kind or kept["kind"]
+                for side in ("want", "avoid"):
+                    for name, values in kept[side].items():
+                        getattr(parsed, side).setdefault(name, list(values))
+                if kept["lens"]:
+                    parsed.values.setdefault("lens", kept["lens"])
             session.bundle = None
             session.graph.edges = {key: value for key, value in session.graph.edges.items() if key[0] != "cart"}
             if kind:
@@ -557,6 +572,7 @@ class Agent:
                 spec["lens"] = parsed.values.pop("lens")
             parsed.want, parsed.avoid = {}, {}
             parsed.actions = [a for a in parsed.actions if a != "choose"]
+            self._note_items(session)
             return parsed
         for spec in state["specs"]:
             for name in list(parsed.want) + list(parsed.avoid) + parsed.clear:
@@ -564,6 +580,7 @@ class Agent:
                 spec["avoid"].pop(name, None)
             if parsed.values.get("lens"):
                 spec["lens"] = None
+        self._note_items(session)
         return parsed
 
     def handle(self, session, message):

@@ -123,7 +123,7 @@ The generated requests use the vocabulary the rules were written for, so a full 
 - Orders are recorded locally as cash on delivery. Nothing is charged or sent anywhere.
 - No medical advice: eye and power questions go to an optometrist.
 - The catalogue has no offers, coating or try-on data, and the agent says so when asked.
-- The face on screen is a drawing to scale, not a photo try-on. Product photos load from Lenskart's own image links; without internet the app draws the frame from its measurements.
+- The face on screen is a drawing to scale, not a photo try-on. Product photos load from Lenskart's own image links. When a photo is not straight-on, or there is no internet, the app draws the frame from its measurements.
 - Fonts: Optician Sans and Anek, both under the SIL Open Font License, included in `web/fonts`.
 - The server listens only on this computer, so there is no live link.
 - No Lenskart data or keys are in this repository.
