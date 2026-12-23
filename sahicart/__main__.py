@@ -45,7 +45,7 @@ def main():
     print(json.dumps(catalog.describe()))
     if args.eval:
         report = evaluate.run(catalog, data_dir)
-        print(json.dumps({k: v for k, v in report.items() if k != "failures"}, indent=2))
+        print(json.dumps({k: v for k, v in report.items() if k not in ("failures", "log")}, indent=2))
         for failure in report["failures"][:10]:
             print("FAIL", failure["id"], failure["turns"], "->", failure["why"])
         return 0

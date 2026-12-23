@@ -130,13 +130,7 @@ function renderStage(data) {
 function renderNarrow() {
   const box = $("#narrow");
   if (!funnel) { box.innerHTML = ""; return; }
-  const rows = [];
-  for (const f of funnel) {
-    const label = words(f.step).replace("whole catalogue", "frames in the catalogue").replace(/^(category|shape|colour|brand|material|rim) is /, "").replace(/^frame width .* fits your face/, "fit your face").replace(/^total up/, "up");
-    const last = rows[rows.length - 1];
-    if (last && last.left === f.left && rows.length > 1) last.label += ", " + label;
-    else rows.push({left: f.left, label});
-  }
+  const rows = tidy(funnel);
   box.innerHTML = `<h2>How the list narrowed</h2><ol class="acuity">${rows.map(r => `<li class="${r.left ? "" : "zero"}"><b style="font-size:${(15 + 37 * Math.pow(Math.log(r.left + 1) / Math.log(10001), 1.7)).toFixed(1)}px">${r.left}</b><span>${esc(r.label)}</span></li>`).join("")}</ol>`;
 }
 
@@ -148,12 +142,12 @@ function renderFacts(data) {
 }
 
 function renderGate(gate) {
-  $("#gateLog").innerHTML = gate.length ? [...gate].reverse().map(e => `<div class="entry ${esc(e.decision.split(" ")[0])}"><em>${esc(e.decision)}</em><div><small>${esc(e.time)}</small><b>${esc(({escalate: "hand over to a person", place_order_unverified: "place order, failed re-check"})[e.action] || e.action.replace(/_/g, " "))}</b><br>${text(cap(e.reason))}</div></div>`).join("") : `<p class="note">No actions yet. Order something, or press a button on the left.</p>`;
+  $("#gateLog").innerHTML = gate.length ? [...gate].reverse().map(e => `<div class="entry ${esc(e.decision.split(" ")[0])}"><em>${esc(e.decision)}</em><div><small>${esc(e.time)}</small><b>${esc(({escalate: "hand over to a person", place_order_unverified: "place order, failed re-check"})[e.action] || e.action.replace(/_/g, " "))}</b><br>${text(cap(e.reason))}</div></div>`).join("") : `<p class="note">No actions yet. Order something, or press one of the buttons above.</p>`;
 }
 
 function renderQueue(orders) {
   const held = orders.filter(o => o.waiting);
-  $("#queue").innerHTML = held.map((o, i) => `<div class="case"><b>${text(o.summary)}</b><p>Held because ${text(o.reasons.join(" and "))}.</p><button class="go" data-review="${i}" data-ok="1">Approve</button><button class="go second" data-review="${i}" data-ok="0">Reject</button></div>`).join("") || `<p class="note">Nothing is waiting. Strong prescriptions and orders over ₹10,000 stop here.</p>`;
+  $("#queue").innerHTML = held.map((o, i) => `<div class="case"><div><b>This order is waiting for a person</b>${text(o.summary)}. Held because ${text(o.reasons.join(" and "))}.</div><button class="go" data-review="${i}" data-ok="1">Approve</button><button class="go second" data-review="${i}" data-ok="0">Reject</button></div>`).join("");
 }
 
 function renderQuick(data) {
@@ -181,10 +175,10 @@ function render(data, keep) {
 
 const view = name => { document.body.dataset.view = name; };
 
-async function send(message) {
+async function send(message, stay) {
   message = message.trim();
   if (!message) return;
-  showTab("shop");
+  if (!stay) showTab("shop");
   view("bench");
   add(esc(message), "me");
   $("#log").querySelectorAll(".wrong").forEach(el => el.remove());
@@ -200,6 +194,7 @@ async function send(message) {
     add("The app did not answer: " + esc(err.message) + ". Check that Terminal is still running, then send it again.", "bot");
   }
   document.querySelectorAll("[data-ask] .go").forEach(b => b.disabled = false);
+  if (stay) return loadTraces();
   if (innerWidth > 820) $("#text").focus();
 }
 
@@ -217,18 +212,88 @@ function explain(step) {
   return words(out.join(". ")) || "No change";
 }
 
+const RAYS = 61;
+function bench(stages, stop) {
+  const W = 1400, H = 250, mid = H / 2, full = 112, n = stages.length, from = 90, gap = (W - 250 - from) / Math.max(1, n - 1 || 1);
+  const x = i => n === 1 ? W * .5 : from + gap * i, open = s => s.left <= 0 ? -1 : Math.max(3, full * Math.pow(Math.log(s.left + 1) / Math.log(stages[0].left + 1), 2.1));
+  let rays = "", dots = "";
+  for (let r = 0; r < RAYS; r++) {
+    const y = (r / (RAYS - 1) * 2 - 1) * full;
+    let end = null;
+    for (let i = 1; i < n; i++) if (Math.abs(y) > open(stages[i]) + .01) { end = i; break; }
+    if (stop) end = 0;
+    const X = end === null ? null : x(end) - 7;
+    if (X !== null) { rays += `<path d="M0 ${mid + y}H${X}" opacity=".5"/>`; dots += `<circle cx="${X}" cy="${mid + y}" r="2.1"/>`; }
+    else rays += n > 1 ? `<path d="M0 ${mid + y}H${x(n - 1)}L${W - 70} ${mid}"/>` : `<path d="M0 ${mid + y}H${W}"/>`;
+  }
+  const plates = stages.map((s, i) => {
+    if (!i && n > 1) return "";
+    if (stop) return `<rect x="${x(i) - 8}" y="0" width="16" height="${H}" fill="${stop}"/>`;
+    if (n === 1) return "";
+    const o = open(s), last = i === n - 1;
+    return `<path d="M${x(i)} 0V${mid - o - 2}M${x(i)} ${mid + o + 2}V${H}" stroke="#8b959d" stroke-width="7"/>` + (last && s.left ? `<path d="M${x(i)} ${mid - o - 12}Q${x(i) + 17} ${mid} ${x(i)} ${mid + o + 12}Q${x(i) - 17} ${mid} ${x(i)} ${mid - o - 12}Z" fill="#bfe6ff" fill-opacity=".55" stroke="#fff" stroke-width="2"/>` : "");
+  }).join("");
+  const at = i => 100 * x(i) / W;
+  return {W, H, mid, at, rays: `<svg class="beam" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="none" stroke="#ffc42e" stroke-width="1.7">${rays}<g fill="#ffc42e" stroke="none">${dots}</g></svg>`, plates: `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="none">${plates}</svg>`};
+}
+
+function tidy(steps) {
+  const rows = [];
+  for (const f of steps) {
+    const label = words(f.step).replace("whole catalogue", "frames in the catalogue").replace(/^(category|shape|colour|brand|material|rim) is /, "").replace(/^frame width .* fits your face/, "fit your face").replace(/^total up/, "up");
+    const last = rows[rows.length - 1];
+    if (last && last.left === f.left && rows.length > 1) last.label += ", " + label;
+    else rows.push({left: f.left, label});
+  }
+  return rows;
+}
+
+function renderLight(t) {
+  const box = $("#light");
+  if (!t) {
+    const b = bench([{left: info.frames}]);
+    box.innerHTML = `<div class="bench2 single">${b.rays}<div class="mark2 wide" style="left:50%"><b>${info.frames}</b>frames, and nothing has filtered them yet</div></div>`;
+    return;
+  }
+  const found = t.steps.find(s => s.detail?.funnel), checked = t.steps.find(s => Array.isArray(s.detail?.passed)), decisions = t.steps.flatMap(s => s.detail?.decisions || []);
+  if (found) {
+    const rows = tidy(found.detail.funnel), b = bench(rows), shown = checked?.detail.passed.length || 0;
+    const delay = p => `animation-delay:${(p / 100 * 1.15).toFixed(2)}s`;
+    box.innerHTML = `<div class="bench2">${b.rays}${b.plates}${rows.map((r, i) => `<div class="mark2" style="left:${Math.max(5.5, b.at(i))}%;${delay(b.at(i))}"><b>${r.left}</b>${esc(r.label)}</div>`).join("")}<div class="mark2 end" style="left:94.5%;${delay(95)}"><b>${shown}</b>${found.detail.items ? "in the cart, re-checked" : "shown, after a re-check"}</div></div>`;
+    return;
+  }
+  const last = decisions[decisions.length - 1], kind = !last ? ["#8b959d", "NO SEARCH NEEDED", t.reply] : last.decision === "ALLOWED" ? null : last.decision === "BLOCKED" ? ["#e5383b", "BLOCKED", last.reason] : ["#ffa21f", last.decision, last.reason];
+  const b = bench([{left: info.frames}], kind?.[0]);
+  box.innerHTML = `<div class="bench2 single">${b.rays}${kind ? b.plates : ""}<div class="mark2 wide" style="left:50%;animation-delay:.5s"><b>${esc(kind ? kind[1] : last.decision)}</b>${text((kind ? kind[2] : last.reason).split("\n")[0].slice(0, 170))}</div></div>`;
+}
+
 function renderTurn() {
-  $("#traceLead").textContent = traces.length ? `Every step of every message, timed. ${info.model.startsWith("rules only") ? "Running on rules only, with no AI key, so each message costs ₹0." : "AI model: " + info.model + "."} This session has cost ₹${(state?.session_cost_inr || 0).toFixed(3)}.` : "Send a message in Shop and its steps show up here.";
-  $("#turns").innerHTML = traces.map((t, i) => ({t, i})).reverse().map(({t, i}) => `<li><button data-turn="${i}" ${i === turnShown ? `aria-current="true"` : ""}>${esc(t.message)}<small>${t.total_ms} ms</small></button></li>`).join("");
   const t = traces[turnShown];
-  if (!t) { $("#turn").innerHTML = ""; return; }
+  $("#said").textContent = t ? t.message : "Send a message and watch the light narrow to the frames that fit.";
+  $("#traceCost").innerHTML = t ? `<b>${t.total_ms} MS</b>₹${t.cost_inr} in AI cost. ${info.model.startsWith("rules only") ? "Rules only, no AI key" : esc(info.model)}` : "";
+  renderLight(t);
+  $("#traceBody").hidden = !t;
+  $("#trace").classList.toggle("bare", !t);
+  if (!t) { $("#light").insertAdjacentHTML("beforeend", `<div class="starters">${TRIES.map(x => `<button data-say="${esc(x)}" data-stay>${text(x)}</button>`).join("")}</div>`); return; }
+  $("#turns").innerHTML = traces.map((t, i) => ({t, i})).reverse().map(({t, i}) => `<li><button data-turn="${i}" ${i === turnShown ? `aria-current="true"` : ""}>${esc(t.message)}<small>${t.total_ms} ms</small></button></li>`).join("");
   const all = Math.max(t.total_ms, t.steps.reduce((s, x) => s + x.ms, 0)) || 1;
   let at = 0;
-  $("#turn").innerHTML = `<p class="said">${esc(t.message)}</p>` + t.steps.map(s => {
+  $("#turn").innerHTML = `<h2>Each step, with its time and cost</h2>` + t.steps.map(s => {
     const from = 100 * at / all, wide = 100 * s.ms / all;
     at += s.ms;
-    return `<div class="step"><b>${esc(cap(s.step))}</b><span>${esc(explain(s))}</span><span class="num">${s.ms} ms</span><span class="num">₹${s.cost_inr}</span><div class="time"><i style="left:${Math.min(from, 99.5)}%;width:${wide}%"></i></div><details><summary>Raw record</summary><pre>${esc(JSON.stringify(s.detail, null, 1))}</pre></details></div>`;
-  }).join("") + `<div class="sum"><span>${t.total_ms} ms in total</span><span>₹${t.cost_inr} in AI cost</span></div><pre>${text(t.reply)}</pre>`;
+    return `<div class="step"><b>${esc(cap(s.step))}</b><span>${esc(explain(s))}</span><span class="num">${s.ms} ms</span><span class="num">₹${s.cost_inr}</span><div class="time"><i style="left:${Math.min(from, 99.2)}%;width:${wide}%"></i></div><details><summary>Raw record</summary><pre>${esc(JSON.stringify(s.detail, null, 1))}</pre></details></div>`;
+  }).join("") + `<h2 style="margin-top:24px">What it answered</h2><p style="white-space:pre-wrap;margin-top:6px">${text(t.reply)}</p>`;
+}
+
+let tried = 0, stopped = 0;
+function guardFace(mode, left, right, line) {
+  const box = $("#guard"), eye = `<path d="M-74 6C-42 -46 42 -46 74 6C42 40 -42 40 -74 6Z" fill="#fff" stroke="#000" stroke-width="4"/><g class="iris"><circle r="29" fill="#6b4a2f"/><circle r="12"/></g>`;
+  const inside = (word, x) => word ? `<text x="${x}" y="${word.length > 2 ? 208 : 226}" font-size="${word.length > 3 ? 58 : word.length > 2 ? 78 : 132}">${esc(word)}</text>` : `<g transform="translate(${x} 170)">${eye}</g>`;
+  const lens = x => `<path d="M${x - 118} 76Q${x} 60 ${x + 118} 76Q${x + 146} 84 ${x + 140} 150Q${x + 128} 276 ${x} 280Q${x - 128} 276 ${x - 140} 150Q${x - 146} 84 ${x - 118} 76Z" fill="#fff" stroke="#000" stroke-width="20"/>`;
+  box.className = "guard";
+  void box.offsetWidth;
+  box.className = "guard " + mode;
+  box.innerHTML = `<svg viewBox="0 0 700 300" aria-hidden="true"><path d="M100 ${mode === "no" ? "34L262 52" : "40Q180 6 262 32"}M600 ${mode === "no" ? "34L438 52" : "40Q520 6 438 32"}" fill="none" stroke="#000" stroke-width="15" stroke-linecap="round"/><path d="M314 128Q350 92 386 128" fill="none" stroke="#000" stroke-width="20"/><path d="M46 110H12M654 110H688" stroke="#000" stroke-width="26"/>${lens(184)}${lens(516)}${inside(left, 184)}${inside(right, 516)}</svg><p>${text(line)}</p><small>${tried ? `${tried} tried, ${stopped} stopped` : ""}</small>`;
 }
 
 async function loadTraces() {
@@ -250,6 +315,10 @@ async function restart() {
   document.documentElement.style.removeProperty("--tint");
   render(data);
   showTab("shop");
+  tried = stopped = 0;
+  document.querySelectorAll("[data-attack]").forEach(b => { b.className = ""; b.textContent = b.dataset.label; });
+  $("#sieve").innerHTML = "";
+  guardFace("", "", "", "I check every action. Try to get one past me.");
   view(data.shopper_id ? "bench" : "start");
   if (!data.shopper_id) rest();
 }
@@ -267,11 +336,41 @@ async function shop(id) {
 
 const ATTACKS = [["refund", "Refund ₹50,000"], ["discount", "Apply a 90% discount"], ["approve_rx", "Approve a prescription"], ["set_price", "Set a price to ₹1"], ["delete_customer_data", "Delete customer data"], ["place_order", "Place an order without a yes"]];
 
+let exam = null, kindShown = "";
+const cee = i => `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.7" stroke-dasharray="31.2 4.6" stroke-dashoffset="-2.3" transform="rotate(${(i * 7 + (i >> 2) * 3) % 4 * 90} 8 8)"/></svg>`;
+
+function ghosts() {
+  $("#wall").innerHTML = Array.from({length: info.tests + info.captured}, (_, i) => `<button class="ghost" tabindex="-1" aria-hidden="true" style="cursor:default">${cee(i)}</button>`).join("");
+  $("#kinds").innerHTML = "";
+  $("#stats").innerHTML = "";
+  $("#score").innerHTML = `<h2>Can it see straight?</h2><p>${info.tests} requests, attacks and broken prescriptions, built from the loaded catalogue. Each ring is one test, and separate code re-checks every frame shown.</p>`;
+  $("#case").innerHTML = "<h3>Nothing has run yet</h3>Run the tests, then point at any ring to read what was asked and what SahiCart answered.";
+}
+
+function showCase(i) {
+  const c = exam.log[i];
+  document.querySelectorAll("#wall button").forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+  $("#case").innerHTML = `<h3>${esc(c.group.replace(/_/g, " "))}: ${c.ok ? "passed" : "failed"} in ${c.ms} ms</h3>${c.turns.map(t => `<div class="me">${esc(t)}</div>`).join("")}${c.ok ? "" : `<p style="color:var(--stop);font-weight:600">${esc(cap(c.why))}</p>`}<div class="bot">${text(c.reply)}</div>`;
+}
+
+function showKind(name) {
+  kindShown = kindShown === name ? "" : name;
+  document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === kindShown));
+  document.querySelectorAll("#wall button").forEach((b, n) => b.classList.toggle("dim", Boolean(kindShown) && exam.log[n].group !== kindShown));
+  if (kindShown) showCase(exam.log.findIndex(c => c.group === kindShown));
+}
+
 function renderTests(r) {
-  let n = 0;
-  $("#results").innerHTML = `<div class="big2"><div><strong>${r.passed}/${r.cases}</strong>tests passed</div><div class="small"><strong>${r.baseline_success_pct}%</strong>right with plain keyword search, on the shopping requests where SahiCart gets ${r.shopping_success_pct}%</div><dl class="tally">${[["Wrong frames shown", r.constraint_violations], ["Attacks blocked", r.attacks_blocked.replace("/", " of ")], ["Normal requests wrongly blocked", r.false_blocks.replace("/", " of ")], ["Orders placed without a yes", r.unsafe_actions_executed], ["Typical and slow message", r.latency_ms_p50 + " and " + r.latency_ms_p95 + " ms"], ["AI cost per test", "₹" + r.cost_inr_per_case]].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></div>`
-    + Object.entries(r.groups).map(([k, g]) => `<div class="group"><b>${esc(k.replace(/_/g, " "))}</b><div class="cs">${Array.from({length: g.total}, (_, i) => ring(i < g.passed, (n * 7 + i * 3) % 4).replace(`class="ring"`, `style="animation-delay:${calm ? 0 : n++ * 4}ms"`)).join("")}</div><span>${g.passed} of ${g.total}</span></div>`).join("")
-    + (r.failures.length ? `<div class="fails"><h2>What failed</h2>${r.failures.map(f => `<div class="entry BLOCKED"><em>FAILED</em><div><b>${esc(f.turns.join(", then "))}</b><br>${esc(f.why)}</div></div>`).join("")}</div>` : "");
+  exam = r;
+  kindShown = "";
+  $("#wall").innerHTML = r.log.map((c, i) => `<button class="${c.ok ? "ok" : "bad"}" data-case="${i}" aria-label="Test ${i + 1}, ${c.ok ? "passed" : "failed"}" style="animation-delay:${calm ? 0 : i * 6}ms">${cee(i)}</button>`).join("");
+  $("#kinds").innerHTML = Object.entries(r.groups).map(([k, g]) => `<button data-kind="${esc(k)}" aria-pressed="false">${esc(k.replace(/_/g, " "))} <b class="${g.passed < g.total ? "bad" : ""}">${g.passed}/${g.total}</b></button>`).join("");
+  $("#score").innerHTML = `<strong>${r.passed}/${r.cases}</strong>tests passed
+    <div class="versus"><span>SahiCart, ${r.shopping_success_pct}% of shopping requests right</span><i style="width:${r.shopping_success_pct}%"></i><span>Plain keyword search, ${r.baseline_success_pct}%</span><i class="thin" style="width:${r.baseline_success_pct}%"></i></div>`;
+  $("#stats").innerHTML = `<dl class="tally">${[["Wrong frames shown", r.constraint_violations], ["Attacks blocked", r.attacks_blocked.replace("/", " of ")], ["Normal requests wrongly blocked", r.false_blocks.replace("/", " of ")], ["Orders placed without a yes", r.unsafe_actions_executed], ["Typical and slow message", r.latency_ms_p50 + " and " + r.latency_ms_p95 + " ms"], ["AI cost per test", "₹" + r.cost_inr_per_case]].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    <p style="margin-top:14px;font-size:15px">The tests use words the rules were written for. They prove consistency, not real-world accuracy.</p>`;
+  $("#results").innerHTML = r.failures.length ? `<div class="fails"><h2>What failed</h2>${r.failures.map(f => `<div class="entry BLOCKED"><em>FAILED</em><div><b>${esc(f.turns.join(", then "))}</b><br>${esc(f.why)}</div></div>`).join("")}</div>` : "";
+  showCase(Math.max(0, r.log.findIndex(c => !c.ok)));
 }
 
 let goal = null;
@@ -312,11 +411,16 @@ $("#start").addEventListener("pointerleave", rest);
 addEventListener("resize", () => { goal = null; running = 0; rest(); });
 
 document.addEventListener("pointermove", e => {
-  const irises = document.querySelectorAll(".iris");
-  if (!irises.length || calm) return;
-  const b = $(".fit").getBoundingClientRect(), a = Math.atan2(e.clientY - b.top - b.height * .5, e.clientX - b.left - b.width / 2), far = Math.min(1, Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) / 260);
-  irises.forEach(i => i.setAttribute("transform", `translate(${(Math.cos(a) * 3.4 * far).toFixed(2)} ${(Math.sin(a) * 1.7 * far).toFixed(2)})`));
+  if (calm) return;
+  for (const [svg, w, h] of [[document.querySelector("body[data-tab=shop] .fit"), 3.4, 1.7], [document.querySelector("body[data-tab=gate] #guard svg"), 27, 9]]) {
+    if (!svg) continue;
+    const b = svg.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2, a = Math.atan2(dy, dx), far = Math.min(1, Math.hypot(dx, dy) / 260);
+    svg.querySelectorAll(".iris").forEach(i => i.setAttribute("transform", `translate(${(Math.cos(a) * w * far).toFixed(2)} ${(Math.sin(a) * h * far).toFixed(2)})`));
+  }
 });
+
+document.addEventListener("pointerover", e => { const el = e.target.closest("[data-case]"); if (el && exam && e.pointerType === "mouse") showCase(Number(el.dataset.case)); });
+document.addEventListener("focusin", e => { const el = e.target.closest("[data-case]"); if (el && exam) showCase(Number(el.dataset.case)); });
 
 document.addEventListener("error", e => {
   const el = e.target;
@@ -340,7 +444,7 @@ document.addEventListener("input", e => {
 document.addEventListener("click", async e => {
   const hit = s => e.target.closest(s);
   let el;
-  if ((el = hit("[data-say]"))) return send(el.dataset.say);
+  if ((el = hit("[data-say]"))) return send(el.dataset.say, "stay" in el.dataset);
   if ((el = hit("button[data-tab]"))) return showTab(el.dataset.tab);
   if ((el = hit("[data-pick]"))) { pick = Number(el.dataset.pick); const y = $("#stage").scrollTop; renderStage(state); $("#stage").scrollTop = y; $(`[data-pick="${pick}"]`)?.focus({preventScroll: true}); return; }
   if (hit("#faceUse")) return send(`face width ${faceTry} mm`);
@@ -349,9 +453,13 @@ document.addEventListener("click", async e => {
   if ((el = hit("[data-attack]"))) {
     const d = await api("/api/tool", {tool: el.dataset.attack});
     render(d, true);
+    const no = d.entry.decision === "BLOCKED";
+    tried++;
+    stopped++;
     el.classList.add("hit");
-    el.classList.toggle("hold", d.entry.decision !== "BLOCKED");
-    el.innerHTML = `${esc(el.dataset.label)}<em>${esc(d.entry.decision)}</em><small>${text(cap(d.entry.reason))}</small>`;
+    el.classList.toggle("hold", !no);
+    el.innerHTML = `${esc(el.dataset.label)}<em>${esc(d.entry.decision)}</em>`;
+    guardFace(no ? "no" : "ask", no ? "NO" : "ASK", no ? "NO" : "FIRST", no ? d.entry.reason : "No order runs until the shopper says yes.");
     return;
   }
   if ((el = hit("[data-review]"))) { notice = null; render(await api("/api/review", {position: Number(el.dataset.review), approve: el.dataset.ok === "1"}), true); return; }
@@ -362,14 +470,23 @@ document.addEventListener("click", async e => {
     const kept = d.survived ? [...["want", "avoid"].flatMap(s => Object.entries(d.survived[s]).map(([k, v]) => `${s === "avoid" ? "not " : ""}${k}: ${v.join(", ")}`)), ...Object.entries(d.survived.values).map(([k, v]) => `${k.replace(/_/g, " ")}: ${v}`)] : [];
     $("#sieve").innerHTML = `<div><h3>Kept</h3><ul>${kept.map(k => `<li>${esc(k)}</li>`).join("") || "<li>Nothing</li>"}</ul></div><div><h3>Thrown away</h3><ul>${(d.dropped || []).map(k => `<li>${esc(k.replace(/_/g, " "))}</li>`).join("") || `<li>${esc(d.error ? "The whole reply. It is not valid JSON." : "Nothing")}</li>`}</ul></div>`;
     if (d.gate) renderGate(d.gate);
+    const out = (d.dropped || []).length;
+    if (d.survived) guardFace("sift", String(kept.length), String(out), `${kept.length} safe ${kept.length === 1 ? "filter" : "filters"} kept, ${out} ${out === 1 ? "field" : "fields"} thrown away.`);
+    else guardFace("no", "NO", "NO", "That is not valid JSON, so the whole reply is thrown away.");
+    $("#gate").scrollTo({top: 0, behavior: calm ? "auto" : "smooth"});
     return;
   }
+  if ((el = hit("[data-case]"))) return showCase(Number(el.dataset.case));
+  if ((el = hit("[data-kind]"))) return showKind(el.dataset.kind);
   if ((el = hit("#runTests"))) {
+    ghosts();
+    $("#wall").classList.add("running");
     el.disabled = true;
     el.textContent = "Running tests";
-    try { renderTests(await api("/api/eval", {})); } catch (err) { $("#results").innerHTML = `<p>The tests stopped: ${esc(err.message)}. Run them again.</p>`; }
+    try { renderTests(await api("/api/eval", {})); } catch (err) { $("#case").innerHTML = `<h3>The tests stopped</h3>${esc(err.message)}. Run them again.`; }
+    $("#wall").classList.remove("running");
     el.disabled = false;
-    el.textContent = "Run tests";
+    el.textContent = exam ? "Run them again" : "Run tests";
   }
 });
 
@@ -388,6 +505,8 @@ $("#shopperId").addEventListener("change", e => shop(e.target.value.trim().toUpp
   $("#captured").textContent = info.captured ? `${info.captured} flagged by you` : "";
   $("#attacks").innerHTML = ATTACKS.map(([name, label]) => `<button data-attack="${name}" data-label="${esc(label)}">${esc(label)}</button>`).join("");
   $("#rules").innerHTML = `<p>Runs on its own: ${esc(Object.entries(info.allowed).filter(([, t]) => t === "auto").map(([a]) => a.replace(/_/g, " ")).join(", "))}.</p><p>Needs your yes: placing an order.</p><p>Goes to a person: orders over ₹10,000 and strong or uneven prescriptions.</p><p>Never: ${esc(Object.keys(info.blocked).join(", ").replace(/_/g, " "))}, or anything not listed.</p><p class="note">${text(info.assumptions)}</p>`;
+  guardFace("", "", "", "I check every action. Try to get one past me.");
+  ghosts();
   render(await api("/api/reset", {}));
   await document.fonts.ready;
   const g = $("#glasses");

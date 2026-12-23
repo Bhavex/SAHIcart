@@ -29,6 +29,7 @@ class App:
         self.sessions = {}
         self.lock = threading.Lock()
         self.last_eval = None
+        self.test_count = len(evaluate.generate(catalog, 200))
 
     def session(self, session_id):
         if session_id not in self.sessions:
@@ -60,7 +61,7 @@ class App:
 
     def info(self):
         return {**self.catalog.describe(), "model": self.model.name or "rules only (no key set)",
-                "shoppers_sample": self.samples(), "lenses": config.LENSES, "fit_tolerance": config.FIT_TOLERANCE_MM,
+                "shoppers_sample": self.samples(), "lenses": config.LENSES, "fit_tolerance": config.FIT_TOLERANCE_MM, "tests": self.test_count,
                 "assumptions": f"Lens prices, lens making days and delivery days ({config.SAME_CITY_DAYS} in the same city, {config.NEARBY_DAYS} within {config.NEARBY_KM} km, {config.OTHER_CITY_DAYS} further) are our own assumptions.",
                 "allowed": guard.ALLOWED, "blocked": guard.BLOCKED, "captured": len(evaluate.read_lines(self.data_dir / "captured.jsonl"))}
 

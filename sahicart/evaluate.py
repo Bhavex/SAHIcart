@@ -269,6 +269,7 @@ def run(catalog, data_dir=None, count=200, model=None, today=None):
     times = [ms for r in results for ms in r["ms"]]
     return {
         "cases": len(results),
+        "log": [{"group": r["group"], "ok": bool(r["passed"]), "turns": r["turns"], "reply": r["reply"], "why": r["why"], "ms": round(sum(r["ms"]), 1)} for r in results],
         "passed": sum(r["passed"] for r in results),
         "success_pct": round(100 * sum(r["passed"] for r in results) / max(1, len(results)), 1),
         "shopping_success_pct": round(100 * sum(r["passed"] for r in shop) / max(1, len(shop)), 1),

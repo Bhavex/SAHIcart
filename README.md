@@ -69,9 +69,9 @@ The model only turns a message into a fixed set of filters, and code makes every
 | How 10,000 frames became a shortlist | Shop, top of the right column |
 | The chosen frame drawn to scale on the shopper's face width and pupil distance | Shop, centre. Drag the slider to try another face width |
 | The checks behind each option | Shop, under the frame |
-| Every step of each turn with time, cost and the gatekeeper's re-check | How it decided |
+| Where frames were filtered out, and every step with its time and cost | How it decided |
 | Blocked actions, human review queue, attempts to break it | Gatekeeper |
-| Repeatable tests and a keyword-search comparison | Tests |
+| Repeatable tests with the message and answer behind each one | Tests, point at any ring |
 
 A returning shopper's city, pupil distance, prescription and past orders are remembered on this computer. Past returns change the fit window and hide the returned items. A button deletes what was saved. Switching shopper starts a clean session.
 
