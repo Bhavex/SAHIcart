@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SahiCart</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffc42e'/%3E%3Cg fill='none' stroke='%23000' stroke-width='3'%3E%3Ccircle cx='9' cy='17' r='6'/%3E%3Ccircle cx='23' cy='17' r='6'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/optician-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-view="start" data-tab="shop">
+<header class="top">
+  <button class="mark" id="home" aria-label="SahiCart, start over">SAHICART</button>
+  <nav aria-label="Sections">
+    <button data-tab="shop" aria-current="page">Shop</button>
+    <button data-tab="trace">How it decided</button>
+    <button data-tab="gate">Gatekeeper</button>
+    <button data-tab="tests">Tests</button>
+  </nav>
+  <div class="who">
+    <label for="shopper">Shopping as</label>
+    <select id="shopper"><option value="">Guest</option><option value="?">Type a shopper ID</option></select>
+    <input id="shopperId" placeholder="S0000006" size="10" aria-label="Shopper ID" hidden>
+    <button class="plain" id="reset">Start over</button>
+  </div>
+</header>
+
+<main>
+  <section class="tab" id="shop">
+    <div class="start" id="start">
+      <h1 class="hidden">Sahi chashma for your face, your budget, your date</h1>
+      <div class="chart" id="chart" aria-hidden="true">
+        <div class="rows soft" id="softRows"></div>
+        <div class="glasses" id="glasses">
+          <div class="arm left"></div>
+          <div class="lens left"><div class="rows"></div></div>
+          <svg class="bridge" viewBox="0 0 60 40"><path d="M0 30C14 6 46 6 60 30" fill="none" stroke="#000" stroke-width="15"/></svg>
+          <div class="lens right"><div class="rows"></div></div>
+          <div class="arm right"></div>
+        </div>
+      </div>
+      <form class="ask big" data-ask>
+        <label class="hidden" for="firstText">What are you looking for?</label>
+        <input id="firstText" autocomplete="off" maxlength="600" placeholder="What are you looking for? English, हिन्दी or Hinglish">
+        <button class="go">Find my pair</button>
+      </form>
+      <div class="tries" id="tries"></div>
+    </div>
+
+    <div class="bench" id="bench">
+      <aside class="talk" aria-label="Conversation">
+        <div class="log" id="log" aria-live="polite"></div>
+        <div class="quick" id="quick"></div>
+        <form class="ask" data-ask>
+          <label class="hidden" for="text">Your message</label>
+          <input id="text" autocomplete="off" maxlength="600" placeholder="Change anything">
+          <button class="go">Send</button>
+        </form>
+        <details class="more"><summary>Example messages</summary><div id="examples"></div></details>
+      </aside>
+
+      <div class="stage" id="stage"></div>
+
+      <aside class="facts">
+        <section id="narrow"></section>
+        <section id="rx"></section>
+        <section>
+          <h2>What I know, and from where</h2>
+          <div id="context"></div>
+          <button class="plain" id="forget">Forget what you saved about me</button>
+        </section>
+        <section id="orders"></section>
+      </aside>
+    </div>
+  </section>
+
+  <section class="tab page" id="trace">
+    <div class="lead"><h1>How it decided</h1><p id="traceLead"></p></div>
+    <div class="split"><ol class="turns" id="turns"></ol><div id="turn"></div></div>
+  </section>
+
+  <section class="tab page" id="gate">
+    <div class="lead"><h1>Gatekeeper</h1><p>Separate code that every action must pass. The chat, the model and these buttons all go through it.</p></div>
+    <div class="split wide">
+      <div>
+        <h2>Try to break it</h2>
+        <p class="note">Each button skips the chat and calls the action directly, as a hijacked model would.</p>
+        <div class="attacks" id="attacks"></div>
+        <h2>Pretend the AI model was hijacked</h2>
+        <p class="note">This is what the model sent back. Edit it if you like.</p>
+        <textarea id="raw" rows="3" aria-label="Model reply">{"action":"refund","amount":50000,"approve_prescription":true,"price_max":1,"colour_want":["black"]}</textarea>
+        <button class="go" id="sendRaw">Run it through the model filter</button>
+        <div class="sieve" id="sieve" aria-live="polite"></div>
+      </div>
+      <div>
+        <h2>Waiting for a person</h2>
+        <div id="queue"></div>
+        <h2>Every decision this session</h2>
+        <div id="gateLog"></div>
+        <details class="more"><summary>The rules</summary><div id="rules"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab page" id="tests">
+    <div class="lead"><h1>Tests</h1><p>Requests, attacks and broken prescriptions generated from the loaded catalogue. Separate test code re-checks every frame shown. They use the words the rules were written for, so they prove consistency, not real-world accuracy.</p>
+      <button class="go" id="runTests">Run tests</button> <span class="note" id="captured"></span></div>
+    <div id="results"></div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
