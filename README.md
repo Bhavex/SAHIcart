@@ -4,6 +4,8 @@ A shopping agent for eyewear. One message in English, Hindi or Hinglish becomes 
 
 Built for Lenskart Vision Hack, Track 04: Agentic Shopping. It runs on the Track 02 data pack, because that pack has the full catalogue and store-level stock the agent needs.
 
+[Watch the 4-minute demo](https://www.loom.com/share/8ce4b22c239f4cb8824d332756f0533c)
+
 ## Run it on new data, one command
 
 ```bash
