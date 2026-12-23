@@ -80,7 +80,10 @@ const thumb = card => card.image.startsWith("https://") ? `<img src="${esc(card.
 function brief(data) {
   const slip = data.slip, bits = [], off = (label, say) => `<button data-say="${say}" title="Remove this">${text(label)}</button>`;
   const items = data.context.filter(f => f.subject === "cart");
-  if (items.length) items.forEach(f => bits.push(`<b>${text(f.value)}</b>`));
+  if (items.length) {
+    items.sort((a, b) => a.relation.localeCompare(b.relation)).forEach(f => bits.push(`<b>${text(f.value)}</b>`));
+    for (const list of Object.values(slip.want)) if (list.length) bits.push(`<b>all in ${esc(list.join(" or "))}</b>`);
+  }
   else {
     const colour = slip.want.colour.join(" or "), shape = slip.want.shape.join(" or ");
     if (colour) bits.push(off(colour, "any colour"));
